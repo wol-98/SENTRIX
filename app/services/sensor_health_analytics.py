@@ -1,3 +1,4 @@
+
 """Analytics for SENTRIX sensor health history."""
 
 from datetime import datetime
@@ -41,6 +42,7 @@ def get_sensor_health_analytics(
                 "percentage": None,
                 "known_seconds": 0,
                 "online_seconds": 0,
+                "stale_seconds": 0,
                 "offline_seconds": 0,
             },
         }
@@ -76,8 +78,10 @@ def get_sensor_health_analytics(
     ]
 
     online_seconds = 0.0
+    stale_seconds = 0.0
     offline_seconds = 0.0
     total_offline_seconds = 0.0
+
     completed_outages = 0
     ongoing_seconds = None
     ongoing_outage = False
@@ -123,15 +127,25 @@ def get_sensor_health_analytics(
 
             if recovered_within_period:
                 completed_outages += 1
+
             elif is_current_interval:
                 ongoing_outage = True
                 ongoing_seconds = duration
 
-        else:
+        elif item.status == "LIVE":
             online_seconds += duration
 
-    known_seconds = online_seconds + offline_seconds
+        elif item.status == "STALE":
+            stale_seconds += duration
 
+    # Known monitoring time includes LIVE, STALE, and known OFFLINE time.
+    known_seconds = (
+        online_seconds
+        + stale_seconds
+        + offline_seconds
+    )
+
+    # Only LIVE time contributes to healthy uptime.
     uptime_percentage = (
         round(online_seconds / known_seconds * 100, 2)
         if known_seconds > 0
@@ -160,6 +174,7 @@ def get_sensor_health_analytics(
             "percentage": uptime_percentage,
             "known_seconds": round(known_seconds, 1),
             "online_seconds": round(online_seconds, 1),
+            "stale_seconds": round(stale_seconds, 1),
             "offline_seconds": round(offline_seconds, 1),
         },
     }
